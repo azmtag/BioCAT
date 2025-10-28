@@ -1,5 +1,6 @@
 from json import load 
 from pandas import DataFrame
+import traceback
 
 def get_info_dict(json_path):
     """
@@ -189,6 +190,8 @@ def get_df(json_path, out):
         'Domain name' : [],
         'Sequence': []
         }
+    
+    records = []
 
     for ID in BIGDICT.keys():
 
@@ -206,64 +209,72 @@ def get_df(json_path, out):
             
             for proto_cluster in BGC['childs']:
 
-                proto_BGC = BGC['childs'][proto_cluster]
-                proclust_loc = proto_BGC['location']
-                
-                if 'NRPS' not in proto_BGC['qualifiers']['product'][0]:
-                    continue
+                try:
+                    proto_BGC = BGC['childs'][proto_cluster]
+                    proclust_loc = proto_BGC['location']
+                    
+                    if 'NRPS' not in proto_BGC['qualifiers']['product'][0]:
+                        continue
 
-                for gen in proto_BGC['CDS_childs'].keys():
+                    for gen in proto_BGC['CDS_childs'].keys():
 
-                    gen_id = proto_BGC['CDS_childs'][gen]
-                    gen_location = gen_id['location']
-                    gen_start, gen_end, gen_strand = get_coord(gen_location)
-                    mod_num = 1
+                        gen_id = proto_BGC['CDS_childs'][gen]
+                        gen_location = gen_id['location']
+                        gen_start, gen_end, gen_strand = get_coord(gen_location)
+                        mod_num = 1
 
-                    for module in gen_id['Module_childs']:
-                        
-                        modlue_name = gen_id['Module_childs'][module]
-                        module_loc = modlue_name['location']
+                        for module in gen_id['Module_childs']:
+                            
+                            modlue_name = gen_id['Module_childs'][module]
+                            module_loc = modlue_name['location']
 
-                        for domain in modlue_name['Domain_childs']:
-                            # In some cases Protocluster does not duplicate Candidate custer.
-                            # For this cases, we add every possible variants.
-                            # In order not to count PSSM for duplicates, we delete them later.
-                            domain_info = modlue_name['Domain_childs'][domain]
-                            location = domain_info['location']
-                            protein_start = domain_info['qualifiers']['protein_start'][0]
-                            protein_end = domain_info['qualifiers']['protein_end'][0]
-                            translation = domain_info['qualifiers']['translation'][0]
-                            # Protocluster
-                            keys['Name'].append(ID)
-                            keys['ID'].append('BGC_proto_{}_{}'.format(cluster_id, protocluster_id))
-                            keys['Gen ID'].append(gen)
-                            keys['Coordinates of cluster'].append(cluster_loc)
-                            keys['Coordinates of protocluster'].append(proclust_loc)
-                            keys['Gen strand'].append(gen_strand)
-                            keys['Start of gen'].append(gen_start)
-                            keys['End of gen'].append(gen_end)
-                            keys['Protein start'].append(protein_start)
-                            keys['Protein end'].append(protein_end)
-                            keys['ModuleID'].append('{}_{}'.format(gen, mod_num))
-                            keys['Domain name'].append(domain)
-                            keys['Sequence'].append(translation)
-                            # Candidate custer
-                            keys['Name'].append(ID)
-                            keys['ID'].append('BGC_cand_{}'.format(cluster_id))
-                            keys['Gen ID'].append(gen)
-                            keys['Coordinates of cluster'].append(cluster_loc)
-                            keys['Coordinates of protocluster'].append(proclust_loc)
-                            keys['Gen strand'].append(gen_strand)
-                            keys['Start of gen'].append(gen_start)
-                            keys['End of gen'].append(gen_end)
-                            keys['Protein start'].append(protein_start)
-                            keys['Protein end'].append(protein_end)
-                            keys['ModuleID'].append('{}_{}'.format(gen, mod_num))
-                            keys['Domain name'].append(domain)
-                            keys['Sequence'].append(translation)
-                    mod_num += 1
-                protocluster_id += 1
+                            for domain in modlue_name['Domain_childs']:
+                                # In some cases Protocluster does not duplicate Candidate custer.
+                                # For this cases, we add every possible variants.
+                                # In order not to count PSSM for duplicates, we delete them later.
+                                domain_info = modlue_name['Domain_childs'][domain]
+                                location = domain_info['location']
+                                protein_start = domain_info['qualifiers']['protein_start'][0]
+                                protein_end = domain_info['qualifiers']['protein_end'][0]
+                                translation = domain_info['qualifiers']['translation'][0]
+                                # Protocluster
+                                records.append({
+                                    'Name': ID,
+                                    'ID': f'BGC_proto_{cluster_id}_{protocluster_id}',
+                                    'Gen ID': gen,
+                                    'Coordinates of cluster': cluster_loc,
+                                    'Coordinates of protocluster': proclust_loc,
+                                    'Gen strand': gen_strand,
+                                    'Start of gen': gen_start,
+                                    'End of gen': gen_end,
+                                    'Protein start': protein_start,
+                                    'Protein end': protein_end,
+                                    'ModuleID': f'{gen}_{mod_num}',
+                                    'Domain name': domain,
+                                    'Sequence': translation
+                                })
+                                # Candidate custer
+                                records.append({
+                                    'Name': ID,
+                                    'ID': f'BGC_cand_{cluster_id}',
+                                    'Gen ID': gen,
+                                    'Coordinates of cluster': cluster_loc,
+                                    'Coordinates of protocluster': proclust_loc,
+                                    'Gen strand': gen_strand,
+                                    'Start of gen': gen_start,
+                                    'End of gen': gen_end,
+                                    'Protein start': protein_start,
+                                    'Protein end': protein_end,
+                                    'ModuleID': f'{gen}_{mod_num}',
+                                    'Domain name': domain,
+                                    'Sequence': translation
+                                })
+                        mod_num += 1
+                    protocluster_id += 1
+                except Exception as e:
+                    print(f"Error while handling {ID} {proto_cluster}:", e)
+                    traceback.print_exc()
             cluster_id += 1
             
-    df = DataFrame(data=keys) 
+    df = DataFrame(data=records) 
     df.to_csv(out, index=False, sep='\t') # Save DataFrame
