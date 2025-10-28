@@ -149,9 +149,11 @@ def main():
     # Run antiSMASH if it neccecery or return path to directory 
     json_path = run_antiSMASH(args.antismash, output, genome, cpu)
     # Making antiSMASH dataes to table
-    generate_table_from_antismash(json_path, output, dont_dif_strand)
+    if not os.path.isfile(os.path.join(output, 'table.tsv')):
+        generate_table_from_antismash(json_path, output, dont_dif_strand)
     # Making of fasta files and hmmserching 
-    HMM_make(output, output, cpu)
+    if not os.path.isdir(os.path.join(output, 'HMM_results')) or not os.path.isfile(os.path.join(output, 'nrps_domains.fasta')):
+        HMM_make(output, output, cpu)
     # Getting substance name if we have only rBAN json
     a_logger.debug('Biosynthesis clusters have been successfully discovered!')
     if args.rBAN is not None:
