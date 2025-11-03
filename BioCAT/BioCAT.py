@@ -1,4 +1,5 @@
 import argparse 
+import traceback
 import os 
 import sys
 import logging
@@ -188,9 +189,15 @@ def main():
                 }
         a_logger.debug('Calculating probability for {}'.format(ids[smi]))
         # Run rBAN if it neccecery or return path to directory 
-        a_logger.debug('Buildung amino graph')
-        rBAN_path = run_rBAN(args.rBAN, ids[smi], smile_list[smi], output)
-        PeptideSeq = parse_rBAN(rBAN_path, NRPS_type, off_push_type_B)
+        try:
+            a_logger.debug('Buildung amino graph')
+            rBAN_path = run_rBAN(args.rBAN, ids[smi], smile_list[smi], output)
+            PeptideSeq = parse_rBAN(rBAN_path, NRPS_type, off_push_type_B)
+        except Exception as e:
+            a_logger.debug('Error parsing the structure!')
+            traceback.print_exc()
+            continue
+
         #if structure doesnt contain aminoacids
         if PeptideSeq is None:
 
